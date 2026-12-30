@@ -2,11 +2,12 @@ import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { config } from './config.js';
 import { seedDemo } from './demo.js';
+import { migrate } from './migrate.js';
 import { sequelize } from './models.js';
 import { attachRealtime } from './realtime.js';
 
 await sequelize.authenticate();
-await sequelize.sync(); // creates missing tables and indexes; never drops data
+await migrate();
 if (config.demoMode) await seedDemo();
 
 const server = createServer(await createApp());

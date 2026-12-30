@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import request from 'supertest';
 import { loadApp } from './helpers.js';
 
-const { app, createUser, sequelize } = await loadApp('graphql');
+const { app, createUser, sequelize, Task } = await loadApp('graphql');
 let owner, outsider;
 
 async function gql(user, query, variables) {
@@ -68,4 +68,32 @@ test('uses the same number of queries for 1 project as for 10', async () => {
     await gql(owner, `mutation { createTask(projectId: ${data.createProject.id}, input: { title: "B", assigneeId: ${owner.id} }) { id } }`);
   }
   assert.equal(await countQueries(), forOne);
+});
+
+test('dashboard totals cover only the projects a user can see', async () => {
+  const query = '{ dashboard(timeZone: "Africa/Addis_Ababa") { openTasks overdue dueThisWeek completedPerDay { count } activity { action subject actor { name } projectName } } }';
+  const { data: empty } = await gql(outsider, query);
+  assert.deepEqual([empty.dashboard.openTasks, empty.dashboard.activity], [0, []]);
+
+  const { data: created } = await gql(outsider, 'mutation { createProject(name: "Shop") { id } }');
+  const projectId = Number(created.createProject.id);
+  const inDays = (days) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  const add = (input) => gql(outsider, 'mutation ($id: ID!, $input: TaskInput!) { createTask(projectId: $id, input: $input) { id } }', { id: projectId, input });
+  await add({ title: 'Late', dueDate: inDays(-3) });
+  await add({ title: 'Soon', dueDate: inDays(3) });
+  await add({ title: 'Later', dueDate: inDays(30) });
+  await add({ title: 'Finished late', dueDate: inDays(-3), status: 'done' });
+  await add({ title: 'Finished long ago', status: 'done' });
+  await Task.update({ completedAt: new Date(Date.now() - 40 * 86_400_000) }, { where: { title: 'Finished long ago' } });
+
+  const { data } = await gql(outsider, query);
+  const { completedPerDay, activity, ...totals } = data.dashboard;
+  assert.deepEqual(totals, { openTasks: 3, overdue: 1, dueThisWeek: 1 });
+  assert.equal(completedPerDay.length, 14);
+  assert.equal(completedPerDay.at(-1).count, 1);
+  assert.equal(completedPerDay.reduce((sum, day) => sum + day.count, 0), 1);
+  assert.deepEqual(activity[0], { action: 'added task', subject: 'Finished long ago', actor: { name: 'outsider' }, projectName: 'Shop' });
+
+  const invalid = await gql(outsider, '{ dashboard(timeZone: "Nowhere") { openTasks } }');
+  assert.equal(invalid.errors[0].extensions.code, 'BAD_USER_INPUT');
 });

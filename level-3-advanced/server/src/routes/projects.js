@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { listMessages } from '../services/messages.js';
-import { addMember, createProject, deleteProject, getProjectDetails, listProjects, removeMember } from '../services/projects.js';
+import { addMember, createProject, deleteProject, getProjectDetails, listProjects, removeMember, updateProject } from '../services/projects.js';
 import { createTask, deleteTask, listTasks, updateTask } from '../services/tasks.js';
 import { idSchema } from '../validation.js';
 
@@ -15,6 +15,10 @@ projectRouter.post('/', async (req, res) => {
 
 projectRouter.get('/:id', async (req, res) => {
   res.json({ data: await getProjectDetails(req.user, projectId(req)) });
+});
+
+projectRouter.patch('/:id', async (req, res) => {
+  res.json({ data: await updateProject(req.user, projectId(req), req.body) });
 });
 
 projectRouter.delete('/:id', async (req, res) => {

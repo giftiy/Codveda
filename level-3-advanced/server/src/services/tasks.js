@@ -3,8 +3,11 @@ import { emitter } from '../emitter.js';
 import { HttpError } from '../http-error.js';
 import { Membership, Task } from '../models.js';
 import { taskPatchSchema, taskSchema } from '../validation.js';
+import { logActivity } from './activity.js';
 import { notify } from './notifications.js';
 import { findProjectFor } from './projects.js';
+
+const STATUS_ACTIONS = { todo: 'reopened', in_progress: 'started', done: 'completed' };
 
 async function findTaskFor(user, taskId) {
   const task = await Task.findByPk(taskId);
@@ -35,8 +38,8 @@ export async function listTasks(user, projectId) {
 export function listOpenTasksOf(user) {
   return Task.findAll({
     where: { assigneeId: user.id, status: { [Op.ne]: 'done' } },
-    order: [['priority', 'DESC'], ['id', 'ASC']],
-    limit: 50,
+    order: [['dueDate', 'ASC NULLS LAST'], ['priority', 'DESC'], ['id', 'ASC']],
+    limit: 100,
   });
 }
 
@@ -47,6 +50,7 @@ export async function createTask(user, projectId, input) {
 
   const task = await Task.create({ assigneeId: null, ...fields, projectId, creatorId: user.id });
   await announce(user, project, task, null);
+  await logActivity(user, projectId, 'added task', task.title);
   return task;
 }
 
@@ -55,9 +59,10 @@ export async function updateTask(user, taskId, input) {
   const { task, project } = await findTaskFor(user, taskId);
   await assertAssignable(project.id, changes.assigneeId);
 
-  const previousAssigneeId = task.assigneeId;
+  const { assigneeId: previousAssigneeId, status: previousStatus } = task;
   await task.update(changes);
   await announce(user, project, task, previousAssigneeId);
+  if (task.status !== previousStatus) await logActivity(user, project.id, STATUS_ACTIONS[task.status], task.title);
   return task;
 }
 
@@ -68,4 +73,5 @@ export async function deleteTask(user, taskId) {
   }
   await task.destroy();
   emitter.toProject(project.id, 'task:deleted', { id: task.id, projectId: project.id });
+  await logActivity(user, project.id, 'deleted task', task.title);
 }

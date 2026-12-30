@@ -14,9 +14,14 @@ const requiredText = (max) => z.string().trim().min(1, 'is required').max(max);
 export const idSchema = z.coerce.number().int().min(1).max(2_147_483_647);
 export const signupSchema = z.object({ name: requiredText(80), email, password });
 export const loginSchema = z.object({ email, password: z.string().min(1, 'is required') });
+export const profileSchema = z.object({ name: requiredText(80) });
+export const passwordSchema = z.object({ currentPassword: z.string().min(1, 'is required'), newPassword: password });
 export const roleSchema = z.object({ role: z.enum(['member', 'admin']) });
 export const memberSchema = z.object({ email });
 export const projectSchema = z.object({ name: requiredText(100), description: z.string().trim().max(500).optional() });
+export const projectPatchSchema = projectSchema
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, 'provide at least one field to update');
 export const messageSchema = requiredText(1000);
 
 export const taskSchema = z.object({
@@ -25,6 +30,7 @@ export const taskSchema = z.object({
   status: z.enum(TASK_STATUSES).optional(),
   priority: z.enum(TASK_PRIORITIES).optional(),
   assigneeId: idSchema.nullable().optional(),
+  dueDate: z.iso.date('must be a date').nullable().optional(),
 });
 
 export const taskPatchSchema = taskSchema

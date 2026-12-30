@@ -5,6 +5,7 @@ import { loadApp } from './helpers.js';
 
 const { app, createUser, Notification, sequelize, Task, User } = await loadApp('rest');
 const { config } = await import('../src/config.js');
+const { migrate } = await import('../src/migrate.js');
 const { seedDemo } = await import('../src/demo.js');
 const as = (user) => (method, url, body) => request(app)[method](`/api${url}`).set('Cookie', user.cookie).send(body);
 
@@ -105,9 +106,64 @@ test('demo accounts are listed only in demo mode, and can log in', async () => {
     for (const { email, password } of body.data) {
       await request(app).post('/api/auth/login').send({ email, password }).expect(200);
     }
-    assert.equal(await Task.count(), 4);
+    assert.equal(await Task.count(), 13);
     assert.equal(await User.count({ where: { role: 'admin' } }), 1); // only the one from beforeEach
+
+    const agent = request.agent(app);
+    await agent.post('/api/auth/login').send(body.data[0]).expect(200);
+    await agent.patch('/api/auth/me').send({ name: 'Changed' }).expect(403);
+    await agent.post('/api/auth/password').send({ currentPassword: 'Demo12345', newPassword: 'locked-out' }).expect(403);
   } finally {
     config.demoMode = false;
   }
+});
+
+test('changing the password ends other sessions but keeps this one', async () => {
+  const account = { name: 'Abdi', email: 'abdi@example.com', password: 'correct-horse' };
+  const [here, elsewhere] = [request.agent(app), request.agent(app)];
+  await here.post('/api/auth/signup').send(account).expect(201);
+  await elsewhere.post('/api/auth/login').send(account).expect(200);
+
+  await here.post('/api/auth/password').send({ currentPassword: 'wrong', newPassword: 'battery-staple' }).expect(400);
+  await here.post('/api/auth/password').send({ currentPassword: 'correct-horse', newPassword: 'short' }).expect(400);
+  await here.post('/api/auth/password').send({ currentPassword: 'correct-horse', newPassword: 'battery-staple' }).expect(204);
+
+  await here.get('/api/auth/me').expect(200);
+  await elsewhere.get('/api/auth/me').expect(401);
+  await elsewhere.post('/api/auth/login').send(account).expect(401);
+});
+
+test('profile and project details can be edited by the right people', async () => {
+  const { body } = await as(owner)('patch', '/auth/me', { name: ' New Name ', role: 'admin' }).expect(200);
+  assert.deepEqual([body.data.name, body.data.role], ['New Name', 'member']);
+
+  await as(member)('patch', '/projects/1', { name: 'Mine' }).expect(403);
+  await as(owner)('patch', '/projects/1', { ownerId: member.id }).expect(400);
+  assert.equal((await as(owner)('patch', '/projects/1', { name: 'Shop' }).expect(200)).body.data.name, 'Shop');
+});
+
+test('due dates are validated and completion time follows the status', async () => {
+  await as(owner)('post', '/projects/1/tasks', { title: 'A', dueDate: '2026-02-30' }).expect(400);
+  const created = await as(owner)('post', '/projects/1/tasks', { title: 'A', dueDate: '2026-02-28' }).expect(201);
+  assert.deepEqual([created.body.data.dueDate, created.body.data.completedAt ?? null], ['2026-02-28', null]);
+
+  const done = await as(owner)('patch', '/tasks/1', { status: 'done' }).expect(200);
+  assert.ok(done.body.data.completedAt);
+  const reopened = await as(owner)('patch', '/tasks/1', { status: 'todo', dueDate: null }).expect(200);
+  assert.deepEqual([reopened.body.data.completedAt, reopened.body.data.dueDate], [null, null]);
+});
+
+test('migrate upgrades a database from the first version without losing data', async () => {
+  await as(owner)('post', '/projects/1/tasks', { title: 'Old task', status: 'done' }).expect(201);
+  await sequelize.query('ALTER TABLE tasks DROP COLUMN due_date, DROP COLUMN completed_at');
+  await sequelize.query('ALTER TABLE users DROP COLUMN token_version');
+  await sequelize.query('DROP TABLE activities');
+
+  await migrate();
+  await migrate(); // safe to repeat
+
+  const task = await Task.findOne();
+  assert.equal(task.title, 'Old task');
+  assert.deepEqual(task.completedAt, task.updatedAt);
+  await as(owner)('get', '/auth/me').expect(200);
 });

@@ -1,7 +1,8 @@
 import { emitter } from '../emitter.js';
 import { HttpError } from '../http-error.js';
 import { Membership, Project, sequelize, Task, User } from '../models.js';
-import { memberSchema, projectSchema } from '../validation.js';
+import { memberSchema, projectPatchSchema, projectSchema } from '../validation.js';
+import { logActivity } from './activity.js';
 import { notify } from './notifications.js';
 
 /**
@@ -43,11 +44,22 @@ export async function getProjectDetails(user, projectId) {
 
 export async function createProject(user, input) {
   const fields = projectSchema.parse(input);
-  return sequelize.transaction(async (transaction) => {
-    const project = await Project.create({ ...fields, ownerId: user.id }, { transaction });
-    await Membership.create({ projectId: project.id, userId: user.id }, { transaction });
-    return project;
+  const project = await sequelize.transaction(async (transaction) => {
+    const created = await Project.create({ ...fields, ownerId: user.id }, { transaction });
+    await Membership.create({ projectId: created.id, userId: user.id }, { transaction });
+    return created;
   });
+  await logActivity(user, project.id, 'created project', project.name);
+  return project;
+}
+
+export async function updateProject(user, projectId, input) {
+  const changes = projectPatchSchema.parse(input);
+  const project = await findProjectFor(user.id, projectId);
+  assertCanManage(user, project);
+  await project.update(changes);
+  emitter.toProject(projectId, 'project:changed', { projectId });
+  return project;
 }
 
 export async function deleteProject(user, projectId) {
@@ -67,7 +79,8 @@ export async function addMember(user, projectId, input) {
   const [, created] = await Membership.findOrCreate({ where: { projectId, userId: member.id } });
   if (!created) throw new HttpError(409, 'This person is already a member');
 
-  emitter.toProject(projectId, 'members:changed', { projectId });
+  emitter.toProject(projectId, 'project:changed', { projectId });
+  await logActivity(user, projectId, 'added member', member.name);
   if (member.id !== user.id) await notify(member.id, projectId, `${user.name} added you to ${project.name}`);
 }
 
@@ -84,5 +97,7 @@ export async function removeMember(user, projectId, memberId) {
 
   emitter.toUser(memberId, 'project:closed', { projectId });
   emitter.removeFromProject(memberId, projectId);
-  emitter.toProject(projectId, 'members:changed', { projectId });
+  emitter.toProject(projectId, 'project:changed', { projectId });
+  const member = await User.findByPk(memberId);
+  await logActivity(user, projectId, 'removed member', member.name);
 }

@@ -2,11 +2,12 @@ import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { config } from '../config.js';
-import { demoAccounts } from '../demo.js';
+import { demoAccounts, isDemoAccount } from '../demo.js';
+import { emitter } from '../emitter.js';
 import { HttpError } from '../http-error.js';
 import { endSession, requireAuth, startSession } from '../middleware/auth.js';
 import { User } from '../models.js';
-import { loginSchema, signupSchema } from '../validation.js';
+import { loginSchema, passwordSchema, profileSchema, signupSchema } from '../validation.js';
 
 const HASH_ROUNDS = 12;
 // Compared against when the email is unknown, so both cases take the same time.
@@ -53,3 +54,28 @@ authRouter.get('/demo', (req, res) => {
 });
 
 authRouter.get('/me', requireAuth, (req, res) => res.json({ data: publicUser(req.user) }));
+
+// Demo logins are public, so one visitor must not be able to lock out the others.
+function rejectDemoAccount(req, res, next) {
+  if (isDemoAccount(req.user)) throw new HttpError(403, 'Demo accounts cannot be changed. Create your own account to try this.');
+  next();
+}
+
+authRouter.patch('/me', requireAuth, rejectDemoAccount, async (req, res) => {
+  await req.user.update(profileSchema.parse(req.body));
+  res.json({ data: publicUser(req.user) });
+});
+
+authRouter.post('/password', limiter, requireAuth, rejectDemoAccount, async (req, res) => {
+  const { currentPassword, newPassword } = passwordSchema.parse(req.body);
+  const user = await User.scope('withPassword').findByPk(req.user.id);
+  if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    throw new HttpError(400, 'Validation failed', { currentPassword: 'is not correct' });
+  }
+
+  await user.update({ passwordHash: await bcrypt.hash(newPassword, HASH_ROUNDS), tokenVersion: user.tokenVersion + 1 });
+  startSession(res, user);
+  res.status(204).end();
+  // Other devices are logged out. This one reconnects with its new cookie.
+  res.once('finish', () => emitter.reconnectUser(user.id));
+});

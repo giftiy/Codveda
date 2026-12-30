@@ -11,7 +11,7 @@ const cookieOptions = {
 };
 
 export function createToken(user) {
-  return jwt.sign({}, config.jwtSecret, { subject: String(user.id), expiresIn: config.sessionMs / 1000 });
+  return jwt.sign({ version: user.tokenVersion }, config.jwtSecret, { subject: String(user.id), expiresIn: config.sessionMs / 1000 });
 }
 
 export function startSession(res, user) {
@@ -33,7 +33,8 @@ export async function userFromCookies(cookies) {
   } catch {
     return null;
   }
-  return User.findByPk(payload.sub);
+  const user = await User.findByPk(payload.sub);
+  return user && user.tokenVersion === (payload.version ?? 0) ? user : null;
 }
 
 export async function requireAuth(req, res, next) {

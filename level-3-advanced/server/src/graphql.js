@@ -10,6 +10,7 @@ import { config } from './config.js';
 import { HttpError } from './http-error.js';
 import { userFromCookies } from './middleware/auth.js';
 import { Membership, Project, Task, User } from './models.js';
+import { getDashboard } from './services/dashboard.js';
 import { createProject, findProjectFor, listProjects } from './services/projects.js';
 import { createTask, deleteTask, listOpenTasksOf, updateTask } from './services/tasks.js';
 import { idSchema } from './validation.js';
@@ -41,6 +42,22 @@ const typeDefs = `#graphql
     projectId: ID!
     projectName: String!
     assignee: User
+    "YYYY-MM-DD"
+    dueDate: String
+  }
+
+  type DayCount { date: String! count: Int! }
+
+  type Activity { id: ID! actor: User action: String! subject: String! projectId: ID! projectName: String! createdAt: String! }
+
+  "Totals across every project the logged-in user can see."
+  type Dashboard {
+    openTasks: Int!
+    overdue: Int!
+    dueThisWeek: Int!
+    "The last 14 days, oldest first."
+    completedPerDay: [DayCount!]!
+    activity: [Activity!]!
   }
 
   input TaskInput {
@@ -49,6 +66,7 @@ const typeDefs = `#graphql
     status: TaskStatus
     priority: TaskPriority
     assigneeId: ID
+    dueDate: String
   }
 
   input TaskChanges {
@@ -57,14 +75,17 @@ const typeDefs = `#graphql
     status: TaskStatus
     priority: TaskPriority
     assigneeId: ID
+    dueDate: String
   }
 
   type Query {
     me: User!
     projects: [Project!]!
     project(id: ID!): Project!
-    "Unfinished tasks assigned to the logged-in user, highest priority first."
+    "Unfinished tasks assigned to the logged-in user, earliest due date first."
     myTasks: [Task!]!
+    "timeZone is an IANA name such as Africa/Addis_Ababa."
+    dashboard(timeZone: String! = "UTC"): Dashboard!
   }
 
   type Mutation {
@@ -124,6 +145,7 @@ const resolvers = {
     projects: (_, args, { user }) => listProjects(user),
     project: (_, { id }, { user }) => findProjectFor(user.id, idSchema.parse(id)),
     myTasks: (_, args, { user }) => listOpenTasksOf(user),
+    dashboard: (_, { timeZone }, { user }) => getDashboard(user, timeZone),
   },
   Mutation: {
     createProject: (_, input, { user }) => createProject(user, input),
@@ -143,6 +165,11 @@ const resolvers = {
   Task: {
     assignee: (task, _, { loaders }) => (task.assigneeId ? loaders.users.load(task.assigneeId) : null),
     projectName: async (task, _, { loaders }) => (await loaders.projects.load(task.projectId)).name,
+  },
+  Activity: {
+    actor: (item, _, { loaders }) => (item.actorId ? loaders.users.load(item.actorId) : null),
+    projectName: async (item, _, { loaders }) => (await loaders.projects.load(item.projectId)).name,
+    createdAt: (item) => item.createdAt.toISOString(),
   },
 };
 
