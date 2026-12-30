@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
+import { Brand } from '../components/Brand.jsx';
 import { DemoLogin } from '../components/DemoLogin.jsx';
 import { Button, ErrorMessage, Field } from '../components/ui.jsx';
 
@@ -12,7 +13,7 @@ export default function AuthPage({ mode }) {
   const title = isSignup ? 'Create an account' : 'Log in';
   const details = error?.details ?? {};
 
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to="/dashboard" replace />;
 
   async function submit(action, values) {
     setBusy(true);
@@ -31,17 +32,8 @@ export default function AuthPage({ mode }) {
   }
 
   return (
-    <div className="auth-layout">
-      <section className="about">
-        <h2>What is TeamBoard?</h2>
-        <p>TeamBoard helps a team plan and finish work together in one place.</p>
-        <ul>
-          <li><strong>Projects:</strong> create a project and add your team by email.</li>
-          <li><strong>Tasks:</strong> give each task a person, a priority and a status.</li>
-          <li><strong>Live updates:</strong> everyone sees changes immediately, without reloading.</li>
-          <li><strong>Chat and notifications:</strong> talk inside the project, and know when a task is yours.</li>
-        </ul>
-      </section>
+    <main className="auth-layout">
+      <Brand />
       <section className="auth-card">
         <h1>{title}</h1>
         <form onSubmit={handleSubmit} noValidate>
@@ -57,6 +49,6 @@ export default function AuthPage({ mode }) {
         </p>
         <DemoLogin busy={busy} onLogin={(values) => submit(login, values)} />
       </section>
-    </div>
+    </main>
   );
 }

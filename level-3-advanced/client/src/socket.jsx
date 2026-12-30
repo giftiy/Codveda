@@ -7,7 +7,7 @@ export const useSocket = () => use(SocketContext);
 
 /** Keeps one connection open while a user is logged in. */
 export function SocketProvider({ children }) {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const userId = user?.id;
   const [socket, setSocket] = useState(null);
 
@@ -18,12 +18,16 @@ export function SocketProvider({ children }) {
     connection.on('disconnect', (reason) => {
       if (reason === 'io server disconnect') connection.connect();
     });
+    // The session ended, for example because the password was changed on another device.
+    connection.on('connect_error', (error) => {
+      if (error.message === 'Please log in') refresh();
+    });
     setSocket(connection);
     return () => {
       connection.disconnect();
       setSocket(null);
     };
-  }, [userId]);
+  }, [userId, refresh]);
 
   return <SocketContext value={socket}>{children}</SocketContext>;
 }

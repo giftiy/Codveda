@@ -1,9 +1,12 @@
+import { Pencil, Plus, Trash2, UserPlus, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { Avatar } from '../components/Avatar.jsx';
 import { Chat } from '../components/Chat.jsx';
 import { FormModal } from '../components/FormModal.jsx';
+import { ProjectForm } from '../components/ProjectForm.jsx';
 import { PRIORITIES, STATUSES, TaskBoard } from '../components/TaskBoard.jsx';
 import { Button, ErrorMessage, Field, Loading } from '../components/ui.jsx';
 import { useSocket, useSocketEvent } from '../socket.jsx';
@@ -25,7 +28,8 @@ export default function ProjectPage() {
   const project = useApi(`/projects/${projectId}`);
   const [tasks, setTasks] = useState([]);
   const [error, setError] = useState(null);
-  const [form, setForm] = useState(null); // null, { type: 'member' } or { type: 'task', task? }
+  const [form, setForm] = useState(null); // null, { type: 'member' }, { type: 'project' } or { type: 'task', task? }
+  const [filters, setFilters] = useState({ search: '', assignee: '', priority: '' });
 
   const loadTasks = useCallback(async () => {
     try {
@@ -51,8 +55,8 @@ export default function ProjectPage() {
     if (task.projectId === projectId) setTasks((current) => saveTask(current, task));
   });
   useSocketEvent('task:deleted', ({ id }) => setTasks((current) => current.filter((task) => task.id !== id)));
-  useSocketEvent('members:changed', () => { project.reload(); loadTasks(); });
-  useSocketEvent('project:closed', (event) => { if (event.projectId === projectId) navigate('/'); });
+  useSocketEvent('project:changed', () => { project.reload(); loadTasks(); });
+  useSocketEvent('project:closed', (event) => { if (event.projectId === projectId) navigate('/projects'); });
 
   const run = useCallback(async (action) => {
     setError(null);
@@ -77,8 +81,22 @@ export default function ProjectPage() {
   const canManage = user.role === 'admin' || ownerId === user.id;
   const closeForm = () => setForm(null);
 
+  const isFiltered = Object.values(filters).some(Boolean);
+  const visibleTasks = tasks.filter((task) =>
+    `${task.title} ${task.description}`.toLowerCase().includes(filters.search.trim().toLowerCase()) &&
+    (!filters.priority || task.priority === filters.priority) &&
+    (!filters.assignee || String(task.assigneeId ?? 'none') === filters.assignee));
+  const filterField = (name) => ({
+    value: filters[name],
+    onChange: (event) => setFilters({ ...filters, [name]: event.target.value }),
+  });
+
   async function submitTask(values) {
-    const body = { ...values, assigneeId: values.assigneeId ? Number(values.assigneeId) : null };
+    const body = {
+      ...values,
+      assigneeId: values.assigneeId ? Number(values.assigneeId) : null,
+      dueDate: values.dueDate || null,
+    };
     const { data } = form.task
       ? await api(`/tasks/${form.task.id}`, { method: 'PATCH', body })
       : await api(`/projects/${projectId}/tasks`, { method: 'POST', body });
@@ -107,7 +125,7 @@ export default function ProjectPage() {
     if (!window.confirm(`Delete "${name}" with all its tasks and messages? This cannot be undone.`)) return;
     run(async () => {
       await api(`/projects/${projectId}`, { method: 'DELETE' });
-      navigate('/');
+      navigate('/projects');
     });
   }
 
@@ -119,8 +137,13 @@ export default function ProjectPage() {
           {description && <p className="meta">{description}</p>}
         </div>
         <div className="actions">
-          {canManage && <Button variant="danger" onClick={deleteProject}>Delete project</Button>}
-          <Button variant="primary" onClick={() => setForm({ type: 'task' })}>New task</Button>
+          {canManage && (
+            <>
+              <Button variant="danger" onClick={deleteProject}><Trash2 size={16} aria-hidden="true" />Delete</Button>
+              <Button onClick={() => setForm({ type: 'project' })}><Pencil size={16} aria-hidden="true" />Edit project</Button>
+            </>
+          )}
+          <Button variant="primary" onClick={() => setForm({ type: 'task' })}><Plus size={18} aria-hidden="true" />New task</Button>
         </div>
       </div>
       <ErrorMessage error={error} />
@@ -128,19 +151,44 @@ export default function ProjectPage() {
       <ul className="members" aria-label="Members">
         {members.map((member) => (
           <li key={member.id}>
-            {member.name}{member.id === ownerId && ' (owner)'}
+            <Avatar name={member.name} />{member.name}{member.id === ownerId && ' (owner)'}
             {canManage && member.id !== ownerId && (
-              <button type="button" aria-label={`Remove ${member.name}`} onClick={() => removeMember(member)}>×</button>
+              <button type="button" aria-label={`Remove ${member.name}`} onClick={() => removeMember(member)}><X size={16} aria-hidden="true" /></button>
             )}
           </li>
         ))}
-        {canManage && <li className="add"><Button onClick={() => setForm({ type: 'member' })}>Add member</Button></li>}
+        {canManage && <li className="add"><Button onClick={() => setForm({ type: 'member' })}><UserPlus size={16} aria-hidden="true" />Add member</Button></li>}
       </ul>
 
       <div className="project-layout">
-        <TaskBoard tasks={tasks} members={members} onMove={moveTask} onEdit={editTask} />
+        <div>
+          <div className="filters">
+            <Field label="Search tasks" type="search" {...filterField('search')} />
+            <Field label="Assignee" as="select" {...filterField('assignee')}>
+              <option value="">Everyone</option>
+              <option value="none">Unassigned</option>
+              {members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+            </Field>
+            <Field label="Priority" as="select" {...filterField('priority')}>
+              <option value="">All</option>
+              {Object.entries(PRIORITIES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </Field>
+          </div>
+          <TaskBoard tasks={visibleTasks} members={members} emptyText={isFiltered ? 'No matching tasks' : 'No tasks'} onMove={moveTask} onEdit={editTask} />
+        </div>
         <Chat key={projectId} projectId={projectId} />
       </div>
+
+      {form?.type === 'project' && (
+        <ProjectForm
+          project={{ name, description }}
+          onClose={closeForm}
+          onSubmit={async (values) => {
+            await api(`/projects/${projectId}`, { method: 'PATCH', body: values });
+            project.reload();
+          }}
+        />
+      )}
 
       {form?.type === 'member' && (
         <FormModal
@@ -170,10 +218,13 @@ export default function ProjectPage() {
                   {Object.entries(PRIORITIES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </Field>
               </div>
-              <Field label="Assignee" name="assigneeId" as="select" defaultValue={form.task?.assigneeId ?? ''} error={errors.assigneeId}>
-                <option value="">Unassigned</option>
-                {members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
-              </Field>
+              <div className="field-row">
+                <Field label="Assignee" name="assigneeId" as="select" defaultValue={form.task?.assigneeId ?? ''} error={errors.assigneeId}>
+                  <option value="">Unassigned</option>
+                  {members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+                </Field>
+                <Field label="Due date" name="dueDate" type="date" defaultValue={form.task?.dueDate} error={errors.dueDate} />
+              </div>
               {form.task && (canManage || form.task.creatorId === user.id) && (
                 <Button variant="danger" onClick={() => deleteTask(form.task)}>Delete task</Button>
               )}
