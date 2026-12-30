@@ -103,8 +103,14 @@ form .error-message { margin-block: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
 
-.auth-card { max-width: 420px; margin: 2rem auto; padding: 1.75rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-.auth-card p:last-child { margin-bottom: 0; }
+.auth-card { padding: 1.75rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.auth-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); align-items: start; gap: 2.5rem; max-width: 960px; margin: 1.5rem auto; }
+.about h2 { font-size: 1.9rem; line-height: 1.2; }
+.about ul { display: grid; gap: 0.75rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
+.demo { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.demo h2 { font-size: 1.1rem; }
+.demo ul { margin: 0; padding: 0; list-style: none; }
+.demo li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin-top: 0.75rem; font-size: 0.9rem; overflow-wrap: anywhere; }
 .auth-card a { color: var(--accent); }
 
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }

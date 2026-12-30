@@ -16,6 +16,7 @@ export async function loadApp(name) {
   url.pathname = `/${database}`;
   process.env.DATABASE_URL = url.href;
   process.env.JWT_SECRET = 'test-secret';
+  process.env.DEMO_MODE = 'false';
 
   const { createApp } = await import('../src/app.js');
   const models = await import('../src/models.js');

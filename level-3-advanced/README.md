@@ -50,6 +50,16 @@ To create the first admin, sign up in the app, then run `npm run make-admin -- y
 
 `npm test` in `server` creates its own databases, prefixed with the name in `TEST_DATABASE_URL`.
 
+## Demo accounts
+
+Set `DEMO_MODE=true` in `.env` and restart. The login page then shows a demo button for each account:
+
+- `abdi@example.com`, project owner
+- `sara@example.com`, team member
+
+The password for both is `Demo12345`. It is public, so keep demo mode off where real people have accounts.
+Turning it off hides the buttons but does not delete accounts that were already created.
+
 ## How it works
 
 REST routes, GraphQL resolvers and socket handlers all call the same functions in `server/src/services`.

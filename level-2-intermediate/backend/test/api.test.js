@@ -6,8 +6,11 @@ if (!process.env.TEST_DATABASE_URL) throw new Error('Set TEST_DATABASE_URL to an
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 process.env.JWT_SECRET = 'test-secret';
 process.env.LOGIN_ATTEMPTS = '1000';
+process.env.DEMO_MODE = 'false';
 
 const { app } = await import('../src/app.js');
+const { config } = await import('../src/config.js');
+const { seedDemo } = await import('../src/demo.js');
 const { Product, sequelize, User } = await import('../src/models/index.js');
 
 const lamp = { name: 'Desk Lamp', category: 'Furniture', price: 25.5, stock: 3 };
@@ -121,4 +124,21 @@ test('validates before saving, and in the model as a second check', async () => 
   await abdi.post('/api/products').send({ ...lamp, price: '25' }).expect(400);
   await abdi.patch('/api/products/1').send({}).expect(400);
   await assert.rejects(Product.create({ name: 'x', price: -1, categoryId: 1, ownerId: 1 }), /Validation min/);
+});
+
+test('demo accounts are listed only in demo mode, and can log in', async () => {
+  assert.deepEqual((await request(app).get('/api/auth/demo').expect(200)).body.data, []);
+
+  config.demoMode = true;
+  try {
+    await seedDemo();
+    await seedDemo(); // running it again must not duplicate anything
+    const { body } = await request(app).get('/api/auth/demo').expect(200);
+    for (const { email, password } of body.data) {
+      await request(app).post('/api/auth/login').send({ email, password }).expect(200);
+    }
+    assert.equal(await Product.count(), 4);
+  } finally {
+    config.demoMode = false;
+  }
 });

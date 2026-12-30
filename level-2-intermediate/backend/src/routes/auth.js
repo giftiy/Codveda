@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { config } from '../config.js';
+import { demoAccounts } from '../demo.js';
 import { HttpError } from '../http-error.js';
 import { endSession, requireAuth, startSession } from '../middleware/auth.js';
 import { User } from '../models/index.js';
@@ -45,6 +46,10 @@ authRouter.post('/login', limiter, async (req, res) => {
 authRouter.post('/logout', (req, res) => {
   endSession(res);
   res.status(204).end();
+});
+
+authRouter.get('/demo', (req, res) => {
+  res.json({ data: config.demoMode ? demoAccounts : [] });
 });
 
 authRouter.get('/me', requireAuth, (req, res) => res.json({ data: publicUser(req.user) }));

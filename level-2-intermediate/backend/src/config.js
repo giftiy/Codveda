@@ -10,5 +10,6 @@ export const config = {
   databaseUrl: required('DATABASE_URL'),
   jwtSecret: required('JWT_SECRET'),
   sessionMs: 24 * 60 * 60 * 1000,
+  demoMode: process.env.DEMO_MODE === 'true',
   loginAttemptsPer15Min: Number(process.env.LOGIN_ATTEMPTS ?? 20),
 };

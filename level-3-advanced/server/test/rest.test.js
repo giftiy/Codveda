@@ -3,7 +3,9 @@ import { after, beforeEach, test } from 'node:test';
 import request from 'supertest';
 import { loadApp } from './helpers.js';
 
-const { app, createUser, Notification, sequelize } = await loadApp('rest');
+const { app, createUser, Notification, sequelize, Task, User } = await loadApp('rest');
+const { config } = await import('../src/config.js');
+const { seedDemo } = await import('../src/demo.js');
 const as = (user) => (method, url, body) => request(app)[method](`/api${url}`).set('Cookie', user.cookie).send(body);
 
 let owner, member, outsider, admin;
@@ -90,4 +92,22 @@ test('only admins manage roles, and not their own', async () => {
   await as(admin)('patch', `/users/${admin.id}/role`, { role: 'member' }).expect(400);
   await as(admin)('patch', `/users/${owner.id}/role`, { role: 'admin' }).expect(200);
   await as(owner)('get', '/users').expect(200);
+});
+
+test('demo accounts are listed only in demo mode, and can log in', async () => {
+  assert.deepEqual((await request(app).get('/api/auth/demo').expect(200)).body.data, []);
+
+  config.demoMode = true;
+  try {
+    await seedDemo();
+    await seedDemo(); // running it again must not duplicate anything
+    const { body } = await request(app).get('/api/auth/demo').expect(200);
+    for (const { email, password } of body.data) {
+      await request(app).post('/api/auth/login').send({ email, password }).expect(200);
+    }
+    assert.equal(await Task.count(), 4);
+    assert.equal(await User.count({ where: { role: 'admin' } }), 1); // only the one from beforeEach
+  } finally {
+    config.demoMode = false;
+  }
 });

@@ -18,12 +18,23 @@ Tables and indexes are created when the server starts. To create the first admin
 
 `npm test` runs against `TEST_DATABASE_URL` and **deletes everything in that database**.
 
+## Demo accounts
+
+Set `DEMO_MODE=true` in `.env` and restart. The login page then shows a demo button for each account:
+
+- `abdi@example.com`, user
+- `hana@example.com`, admin
+
+The password for both is `Demo12345`. It is public, so keep demo mode off where real people have accounts.
+Turning it off hides the buttons but does not delete accounts that were already created.
+
 ## Routes
 
 | Method | Route | Access |
 | --- | --- | --- |
 | POST | `/api/auth/signup`, `/login`, `/logout` | Everyone |
 | GET | `/api/auth/me` | Logged in |
+| GET | `/api/auth/demo` | Everyone; empty unless demo mode is on |
 | GET | `/api/products`, `/api/products/:id`, `/api/categories` | Everyone |
 | POST | `/api/products` | Logged in |
 | PATCH, DELETE | `/api/products/:id` | Owner or admin |

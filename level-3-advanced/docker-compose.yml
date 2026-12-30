@@ -21,6 +21,7 @@ services:
     environment:
       DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/teamboard
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      DEMO_MODE: ${DEMO_MODE:-false}
     ports:
       - "${APP_PORT:-4200}:4200"
 
