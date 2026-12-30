@@ -14,9 +14,9 @@ It covers all three Level 3 tasks:
 
 ## Features
 
-- Public landing page with a sample board visitors can try
+- Animated landing page with a sample board visitors can try
 - Sign up, log in and log out, with `member` and `admin` roles
-- Dashboard with open, overdue and completed tasks, a 14-day chart, project progress and recent activity
+- Dashboard with open, overdue and completed tasks, a line graph, a status donut, workload per person, project progress and recent activity
 - Projects that only their members and admins can open
 - Tasks with status, priority, assignee and due date, moved by drag and drop or a menu
 - Task search and filters, and a personal task list grouped by due date
@@ -26,9 +26,11 @@ It covers all three Level 3 tasks:
 - Settings for name and password; changing the password logs out other devices
 - Admin page for changing user roles
 
-| Landing page | Project board |
-| --- | --- |
-| ![Landing page](docs/landing.png) | ![Project board with chat](docs/board.png) |
+| Landing page | Login | Project board |
+| --- | --- | --- |
+| ![Landing page](docs/landing.png) | ![Login page](docs/login.png) | ![Project board with chat](docs/board.png) |
+
+Animations are turned off for visitors whose system is set to reduce motion. Photos are from [Unsplash](https://unsplash.com).
 
 ## Run with Docker
 
