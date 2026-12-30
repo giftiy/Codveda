@@ -46,7 +46,10 @@ const typeDefs = `#graphql
     dueDate: String
   }
 
-  type DayCount { date: String! count: Int! }
+  type DayCount { date: String! added: Int! completed: Int! }
+
+  "user is null for unassigned tasks."
+  type Workload { user: User openTasks: Int! }
 
   type Activity { id: ID! actor: User action: String! subject: String! projectId: ID! projectName: String! createdAt: String! }
 
@@ -56,7 +59,9 @@ const typeDefs = `#graphql
     overdue: Int!
     dueThisWeek: Int!
     "The last 14 days, oldest first."
-    completedPerDay: [DayCount!]!
+    days: [DayCount!]!
+    "Open tasks per person, busiest first."
+    workload: [Workload!]!
     activity: [Activity!]!
   }
 
@@ -165,6 +170,9 @@ const resolvers = {
   Task: {
     assignee: (task, _, { loaders }) => (task.assigneeId ? loaders.users.load(task.assigneeId) : null),
     projectName: async (task, _, { loaders }) => (await loaders.projects.load(task.projectId)).name,
+  },
+  Workload: {
+    user: (row, _, { loaders }) => (row.userId ? loaders.users.load(row.userId) : null),
   },
   Activity: {
     actor: (item, _, { loaders }) => (item.actorId ? loaders.users.load(item.actorId) : null),
