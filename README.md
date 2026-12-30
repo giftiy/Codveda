@@ -19,7 +19,9 @@ My work for the Codveda Technologies full-stack internship. It grows from a smal
 ## The projects
 
 - **Stockroom** (Levels 1 and 2) is a product catalogue. Level 1 is an Express API with a plain JavaScript page. Level 2 rebuilds it with React, PostgreSQL, JWT login and role-based access.
-- **TeamBoard** (Level 3) is a team task manager with a live task board, project chat and notifications.
+- **TeamBoard** (Level 3) is a team task manager with a landing page, a dashboard, live task boards, project chat and notifications.
+
+![TeamBoard dashboard](level-3-advanced/docs/dashboard.png)
 
 ## Technology
 

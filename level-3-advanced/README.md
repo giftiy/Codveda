@@ -2,6 +2,8 @@
 
 A PERN application (PostgreSQL, Express, React, Node.js) for managing team projects, with a task board, live chat and notifications.
 
+![TeamBoard dashboard with totals, a chart of completed tasks and recent activity](docs/dashboard.png)
+
 It covers all three Level 3 tasks:
 
 | Task | Where |
@@ -12,12 +14,21 @@ It covers all three Level 3 tasks:
 
 ## Features
 
+- Public landing page with a sample board visitors can try
 - Sign up, log in and log out, with `member` and `admin` roles
+- Dashboard with open, overdue and completed tasks, a 14-day chart, project progress and recent activity
 - Projects that only their members and admins can open
-- Tasks with status, priority and assignee; changes appear immediately for everyone viewing the project
+- Tasks with status, priority, assignee and due date, moved by drag and drop or a menu
+- Task search and filters, and a personal task list grouped by due date
+- Live changes for everyone viewing the project
 - Project chat with message history and a typing indicator
 - Personal notifications when you are assigned a task or added to a project
+- Settings for name and password; changing the password logs out other devices
 - Admin page for changing user roles
+
+| Landing page | Project board |
+| --- | --- |
+| ![Landing page](docs/landing.png) | ![Project board with chat](docs/board.png) |
 
 ## Run with Docker
 
@@ -67,6 +78,8 @@ Access rules and validation therefore exist once and apply everywhere.
 
 **Authentication.** Passwords are hashed with bcrypt. A JWT in an HTTP-only, SameSite cookie identifies the user in REST, GraphQL and the socket handshake.
 
+**Upgrades.** The server runs [migrate.js](server/src/migrate.js) when it starts. It adds missing tables and columns and keeps existing data.
+
 **Real-time.** Each user has a private room for notifications, and each project has a room for tasks and chat. Membership is checked before joining, and a removed member is taken out of the room immediately. Only the changed item is sent, typing events are throttled, and clients reload after a lost connection.
 
 **Performance.** Queries have matching indexes, GraphQL uses DataLoader to avoid one query per project, pages load on demand, responses are compressed and static files are cached.
@@ -81,7 +94,8 @@ Access rules and validation therefore exist once and apply everywhere.
     name
     taskCounts { todo in_progress done }
   }
-  myTasks { title priority projectName }
+  myTasks { title priority dueDate projectName }
+  dashboard(timeZone: "Africa/Addis_Ababa") { openTasks overdue }
 }
 ```
 
