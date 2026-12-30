@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { Button, ErrorMessage, Field } from '../components/ui.jsx';
+import { Button, ErrorMessage, Field, PasswordField } from '../components/ui.jsx';
 
 function SettingsForm({ title, submitLabel, savedText, onSubmit, children }) {
   const [state, setState] = useState({ error: null, saving: false, saved: false });
@@ -59,8 +59,8 @@ export default function SettingsPage() {
       >
         {(errors) => (
           <>
-            <Field label="Current password" name="currentPassword" type="password" autoComplete="current-password" error={errors.currentPassword} />
-            <Field label="New password (8 characters or more)" name="newPassword" type="password" autoComplete="new-password" error={errors.newPassword} />
+            <PasswordField label="Current password" name="currentPassword" autoComplete="current-password" error={errors.currentPassword} />
+            <PasswordField label="New password (8 characters or more)" name="newPassword" autoComplete="new-password" error={errors.newPassword} />
           </>
         )}
       </SettingsForm>

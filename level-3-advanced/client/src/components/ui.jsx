@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 export function Button({ variant = '', type = 'button', busy = false, children, ...props }) {
   return (
@@ -16,6 +17,19 @@ export function Field({ label, error, as: Control = 'input', ...props }) {
       <label htmlFor={id}>{label}</label>
       <Control id={id} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined} {...props} />
       {error && <p id={`${id}-error`} className="field-error">{error}</p>}
+    </div>
+  );
+}
+
+export function PasswordField(props) {
+  const [visible, setVisible] = useState(false);
+  const Icon = visible ? EyeOff : Eye;
+  return (
+    <div className="password-field">
+      <Field type={visible ? 'text' : 'password'} {...props} />
+      <button type="button" aria-label={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible(!visible)}>
+        <Icon size={18} aria-hidden="true" />
+      </button>
     </div>
   );
 }

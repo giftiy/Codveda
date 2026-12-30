@@ -9,6 +9,7 @@ import { FormModal } from '../components/FormModal.jsx';
 import { ProjectForm } from '../components/ProjectForm.jsx';
 import { PRIORITIES, STATUSES, TaskBoard } from '../components/TaskBoard.jsx';
 import { Button, ErrorMessage, Field, Loading } from '../components/ui.jsx';
+import { animateUpdate } from '../motion.jsx';
 import { useSocket, useSocketEvent } from '../socket.jsx';
 import { useApi } from '../useApi.js';
 
@@ -52,7 +53,7 @@ export default function ProjectPage() {
   }, [socket, projectId, loadTasks]);
 
   useSocketEvent('task:saved', (task) => {
-    if (task.projectId === projectId) setTasks((current) => saveTask(current, task));
+    if (task.projectId === projectId) animateUpdate(() => setTasks((current) => saveTask(current, task)));
   });
   useSocketEvent('task:deleted', ({ id }) => setTasks((current) => current.filter((task) => task.id !== id)));
   useSocketEvent('project:changed', () => { project.reload(); loadTasks(); });
@@ -69,7 +70,7 @@ export default function ProjectPage() {
 
   const moveTask = useCallback((task, status) => run(async () => {
     const { data } = await api(`/tasks/${task.id}`, { method: 'PATCH', body: { status } });
-    setTasks((current) => saveTask(current, data));
+    animateUpdate(() => setTasks((current) => saveTask(current, data)));
   }), [run]);
 
   const editTask = useCallback((task) => setForm({ type: 'task', task }), []);

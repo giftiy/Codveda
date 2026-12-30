@@ -1,11 +1,13 @@
+import { CalendarDays, CircleCheckBig, ListTodo, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { Avatar } from '../components/Avatar.jsx';
-import { CompletedChart } from '../components/CompletedChart.jsx';
+import { StatusDonut, TrendChart, WorkloadChart } from '../components/charts.jsx';
 import { TaskList } from '../components/TaskList.jsx';
 import { ErrorMessage, Loading } from '../components/ui.jsx';
-import { timeAgo } from '../format.js';
+import { formatDay, timeAgo, toDateString } from '../format.js';
+import { CountUp } from '../motion.jsx';
 import { useSocketEvent } from '../socket.jsx';
 import { useGraphql } from '../useGraphql.js';
 
@@ -13,20 +15,21 @@ import { useGraphql } from '../useGraphql.js';
 const QUERY = `query ($timeZone: String!) {
   dashboard(timeZone: $timeZone) {
     openTasks overdue dueThisWeek
-    completedPerDay { date count }
+    days { date added completed }
+    workload { openTasks user { id name } }
     activity { id action subject projectId projectName createdAt actor { name } }
   }
   myTasks { id title status priority projectId projectName dueDate }
   projects { id name taskCounts { todo in_progress done } }
 }`;
 const variables = { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
-const sum = (days) => days.reduce((total, day) => total + day.count, 0);
+const sum = (values) => values.reduce((total, value) => total + value, 0);
 
-function Tile({ label, value, note, alert }) {
+function Tile({ label, value, note, alert, Icon }) {
   return (
     <div className={alert ? 'tile alert' : 'tile'}>
-      <dt>{label}</dt>
-      <dd>{value}<span className="meta">{note}</span></dd>
+      <dt>{label}<Icon size={20} aria-hidden="true" /></dt>
+      <dd><CountUp value={value} /><span className="meta">{note}</span></dd>
     </div>
   );
 }
@@ -47,8 +50,8 @@ export default function DashboardPage() {
   if (!data) return <Loading>Loading dashboard…</Loading>;
 
   const { dashboard, myTasks, projects } = data;
-  const lastWeek = sum(dashboard.completedPerDay.slice(0, 7));
-  const thisWeek = sum(dashboard.completedPerDay.slice(7));
+  const completed = dashboard.days.map((day) => day.completed);
+  const countStatus = (status) => sum(projects.map((project) => project.taskCounts[status]));
 
   if (projects.length === 0) {
     return (
@@ -64,20 +67,26 @@ export default function DashboardPage() {
 
   return (
     <>
-      <h1>Hello, {user.name}</h1>
+      <div className="page-header">
+        <div>
+          <h1>Hello, {user.name}</h1>
+          <p className="meta">{formatDay(toDateString(new Date()), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+        </div>
+        <Link className="button" to="/projects">All projects</Link>
+      </div>
 
       <dl className="tiles">
-        <Tile label="Open tasks" value={dashboard.openTasks} note={`in ${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`} />
-        <Tile label="Overdue" value={dashboard.overdue} note={dashboard.overdue ? 'need attention' : 'all on time'} alert={dashboard.overdue > 0} />
-        <Tile label="Due in 7 days" value={dashboard.dueThisWeek} note="including today" />
-        <Tile label="Completed in 7 days" value={thisWeek} note={`${lastWeek} in the 7 days before`} />
+        <Tile Icon={ListTodo} label="Open tasks" value={dashboard.openTasks} note={`in ${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`} />
+        <Tile Icon={TriangleAlert} label="Overdue" value={dashboard.overdue} note={dashboard.overdue ? 'need attention' : 'all on time'} alert={dashboard.overdue > 0} />
+        <Tile Icon={CalendarDays} label="Due in 7 days" value={dashboard.dueThisWeek} note="including today" />
+        <Tile Icon={CircleCheckBig} label="Completed in 7 days" value={sum(completed.slice(7))} note={`${sum(completed.slice(0, 7))} in the 7 days before`} />
       </dl>
 
       <div className="dashboard-grid">
         <div>
           <section className="panel">
-            <h2>Tasks completed per day</h2>
-            <CompletedChart days={dashboard.completedPerDay} />
+            <h2>Tasks added and completed, last 14 days</h2>
+            <TrendChart days={dashboard.days} />
           </section>
 
           <section className="panel">
@@ -85,8 +94,7 @@ export default function DashboardPage() {
             {myTasks.length === 0 ? <p className="meta">Nothing is assigned to you.</p> : <TaskList tasks={myTasks.slice(0, 5)} />}
             {myTasks.length > 5 && <Link to="/tasks">See all {myTasks.length} tasks</Link>}
           </section>
-        </div>
-        <div>
+
           <section className="panel">
             <h2>Project progress</h2>
             <ul className="progress-list">
@@ -102,6 +110,18 @@ export default function DashboardPage() {
               })}
             </ul>
             {projects.length > 6 && <Link to="/projects">See all {projects.length} projects</Link>}
+          </section>
+        </div>
+
+        <div>
+          <section className="panel">
+            <h2>Tasks by status</h2>
+            <StatusDonut counts={{ todo: countStatus('todo'), in_progress: countStatus('in_progress'), done: countStatus('done') }} />
+          </section>
+
+          <section className="panel">
+            <h2>Open tasks per person</h2>
+            <WorkloadChart rows={dashboard.workload} />
           </section>
 
           <section className="panel">

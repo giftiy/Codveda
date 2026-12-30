@@ -1,9 +1,12 @@
+import { ArrowLeft, Check } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { Brand } from '../components/Brand.jsx';
 import { DemoLogin } from '../components/DemoLogin.jsx';
-import { Button, ErrorMessage, Field } from '../components/ui.jsx';
+import { Button, ErrorMessage, Field, PasswordField } from '../components/ui.jsx';
+import photo from '../images/collaboration.webp';
+import './auth.css';
 
 export default function AuthPage({ mode }) {
   const { user, login, signup } = useAuth();
@@ -32,23 +35,38 @@ export default function AuthPage({ mode }) {
   }
 
   return (
-    <main className="auth-layout">
-      <Brand />
-      <section className="auth-card">
-        <h1>{title}</h1>
-        <form onSubmit={handleSubmit} noValidate>
-          {isSignup && <Field label="Name" name="name" autoComplete="name" error={details.name} />}
-          <Field label="Email" name="email" type="email" autoComplete="email" error={details.email} />
-          <Field label={isSignup ? 'Password (8 characters or more)' : 'Password'} name="password" type="password" autoComplete={isSignup ? 'new-password' : 'current-password'} error={details.password} />
-          <ErrorMessage error={error} />
-          <Button type="submit" variant="primary" busy={busy}>{busy ? 'Please wait…' : title}</Button>
-        </form>
-        <p>
-          {isSignup ? 'Already have an account? ' : 'New here? '}
-          <Link to={isSignup ? '/login' : '/signup'}>{isSignup ? 'Log in' : 'Create an account'}</Link>
-        </p>
-        <DemoLogin busy={busy} onLogin={(values) => submit(login, values)} />
-      </section>
-    </main>
+    <div className="auth-page">
+      <aside>
+        <img src={photo} alt="" />
+        <Brand />
+        <div className="auth-message">
+          <h2>{isSignup ? 'One place for your team’s work' : 'Pick up where your team left off'}</h2>
+          <ul>
+            <li><Check size={18} aria-hidden="true" />See task changes as they happen</li>
+            <li><Check size={18} aria-hidden="true" />Chat inside each project</li>
+            <li><Check size={18} aria-hidden="true" />Know what is due and who has it</li>
+          </ul>
+        </div>
+      </aside>
+
+      <main>
+        <Link className="back" to="/"><ArrowLeft size={18} aria-hidden="true" />Back to home</Link>
+        <div className="auth-form">
+          <h1>{title}</h1>
+          <p>
+            {isSignup ? 'Already have an account? ' : 'New to TeamBoard? '}
+            <Link to={isSignup ? '/login' : '/signup'}>{isSignup ? 'Log in' : 'Create an account'}</Link>
+          </p>
+          <form onSubmit={handleSubmit} noValidate>
+            {isSignup && <Field label="Name" name="name" autoComplete="name" error={details.name} />}
+            <Field label="Email" name="email" type="email" autoComplete="email" error={details.email} />
+            <PasswordField label={isSignup ? 'Password (8 characters or more)' : 'Password'} name="password" autoComplete={isSignup ? 'new-password' : 'current-password'} error={details.password} />
+            <ErrorMessage error={error} />
+            <Button type="submit" variant="primary" busy={busy}>{busy ? 'Please wait…' : title}</Button>
+          </form>
+          <DemoLogin busy={busy} onLogin={(values) => submit(login, values)} />
+        </div>
+      </main>
+    </div>
   );
 }

@@ -9,7 +9,7 @@ export const PRIORITIES = { low: 'Low', medium: 'Medium', high: 'High' };
 // memo: a live update to one task does not re-render the others.
 const TaskCard = memo(function TaskCard({ task, assignee, onMove, onEdit }) {
   return (
-    <li className="task-card" draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', String(task.id))}>
+    <li className="task-card" style={{ viewTransitionName: `task-${task.id}` }} draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', String(task.id))}>
       <div className="task-top">
         <span className={`dot priority-${task.priority}`} />
         <span className="meta">{PRIORITIES[task.priority]} priority</span>
