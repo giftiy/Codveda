@@ -1,0 +1,85 @@
+# Level 3: TeamBoard
+
+A PERN application (PostgreSQL, Express, React, Node.js) for managing team projects, with a task board, live chat and notifications.
+
+It covers all three Level 3 tasks:
+
+| Task | Where |
+| --- | --- |
+| 1. Full-stack application | [server](server) and [client](client) |
+| 2. WebSockets | [server/src/realtime.js](server/src/realtime.js), [client/src/socket.jsx](client/src/socket.jsx) |
+| 3. GraphQL API | [server/src/graphql.js](server/src/graphql.js), used by the dashboard |
+
+## Features
+
+- Sign up, log in and log out, with `member` and `admin` roles
+- Projects that only their members and admins can open
+- Tasks with status, priority and assignee; changes appear immediately for everyone viewing the project
+- Project chat with message history and a typing indicator
+- Personal notifications when you are assigned a task or added to a project
+- Admin page for changing user roles
+
+## Run with Docker
+
+```bash
+cp .env.example .env          # then fill in both values
+docker compose up --build     # http://localhost:4200
+```
+
+## Run for development
+
+Requires PostgreSQL. In one terminal:
+
+```bash
+cd server
+npm install
+cp .env.example .env          # then set the PostgreSQL password and JWT_SECRET
+npm run db:setup
+npm run dev
+```
+
+In a second terminal:
+
+```bash
+cd client
+npm install
+npm run dev                   # http://localhost:5175
+```
+
+To create the first admin, sign up in the app, then run `npm run make-admin -- you@example.com` in `server`.
+
+`npm test` in `server` creates its own databases, prefixed with the name in `TEST_DATABASE_URL`.
+
+## How it works
+
+REST routes, GraphQL resolvers and socket handlers all call the same functions in `server/src/services`.
+Access rules and validation therefore exist once and apply everywhere.
+
+**Authentication.** Passwords are hashed with bcrypt. A JWT in an HTTP-only, SameSite cookie identifies the user in REST, GraphQL and the socket handshake.
+
+**Real-time.** Each user has a private room for notifications, and each project has a room for tasks and chat. Membership is checked before joining, and a removed member is taken out of the room immediately. Only the changed item is sent, typing events are throttled, and clients reload after a lost connection.
+
+**Performance.** Queries have matching indexes, GraphQL uses DataLoader to avoid one query per project, pages load on demand, responses are compressed and static files are cached.
+
+### GraphQL example
+
+`POST /api/graphql`, with the session cookie from `POST /api/auth/login`:
+
+```graphql
+{
+  projects {
+    name
+    taskCounts { todo in_progress done }
+  }
+  myTasks { title priority projectName }
+}
+```
+
+Mutations: `createProject`, `createTask`, `updateTask`, `deleteTask`.
+
+## Deploy
+
+One container serves both the frontend and the backend. [render.yaml](../render.yaml) describes the service and its database for [Render](https://render.com):
+
+1. In Render, choose **New > Blueprint** and connect this repository.
+2. Apply the blueprint. Render creates the database, generates `JWT_SECRET` and builds the Dockerfile.
